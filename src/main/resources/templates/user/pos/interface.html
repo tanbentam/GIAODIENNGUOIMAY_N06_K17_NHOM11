@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🛒 POS Bán Hàng - Hệ Thống Quản Lý</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .pos-container {
+            max-height: 100vh;
+            overflow: hidden;
+        }
+        .product-grid {
+            max-height: 55vh;
+            overflow-y: auto;
+        }
+        .cart-section {
+            max-height: 45vh;
+            overflow-y: auto; 
+        }
+        .product-card {
+            transition: transform 0.2s;
+            cursor: pointer;
+        }
+        .product-card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        .cart-item {
+            border-bottom: 1px solid #eee;
+            padding: 10px 0;
+        }
+        .total-section {
+            background: linear-gradient(45deg, #28a745, #20c997);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 15px;
+        }
+        .search-box {
+            position: sticky;
+            top: 0;
+            background: white;
+            z-index: 100;
+            padding: 15px 0;
+            border-bottom: 2px solid #dee2e6;
+        }
+        .quantity-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .quantity-btn {
+            width: 30px;
+            height: 30px;
+            border: none;
+            background: #6c757d;
+            color: white;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        .quantity-btn:hover {
+            background: #495057;
+        }
+        .out-of-stock {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+        .error-alert {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+        .customer-toggle-btn {
+            position: fixed;
+            bottom: 150px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, #007bff, #0056b3);
+            border: none;
+            color: white;
+            font-size: 24px;
+            box-shadow: 0 4px 12px rgba(0,123,255,0.3);
+            z-index: 1000;
+            transition: all 0.3s ease;
+        }
+        .customer-toggle-btn:hover {
+            background: linear-gradient(45deg, #0056b3, #004085);
+            transform: scale(1.1);
+        }
+        .customer-info-compact {
+            background: rgba(0, 123, 255, 0.1);
+            border: 2px solid #007bff;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 10px;
+        }
+        .vip-badge {
+            background: linear-gradient(45deg, #ffc107, #fd7e14);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .pending-vip-badge {
+            background: linear-gradient(45deg, #17a2b8, #138496);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .category-filters {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        .category-btn {
+            margin: 2px;
+            border-radius: 20px;
+            transition: all 0.3s ease;
+        }
+        .category-btn.active {
+            background: linear-gradient(45deg, #007bff, #0056b3);
+            color: white;
+            transform: scale(1.05);
+        }
+        .category-btn:not(.active):hover {
+            background: #e9ecef;
+            transform: translateY(-2px);
+        }
+        
+        /* Promotion Styles */
+        .promotion-banner {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+        .product-card .original-price {
+            text-decoration: line-through;
+            color: #999;
+            font-size: 0.85em;
+        }
+        .product-card .discount-price {
+            color: #dc3545;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+        .product-card .discount-badge {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: #dc3545;
+            color: white;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.75em;
+            font-weight: bold;
+            box-shadow: 0 2px 6px rgba(220, 53, 69, 0.4);
+            z-index: 10;
+        }
+        .cart-item .discount-info {
+            color: #28a745;
+            font-size: 0.8em;
+            font-style: italic;
+        }
+        .total-discount {
+            color: #dc3545;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-success">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/user/dashboard">
+                <i class="fas fa-cash-register"></i> 🛒 POS Bán Hàng
+            </a>
+            
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/user/pos/history">
+                    <i class="fas fa-history"></i> Lịch Sử Giao Dịch
+                </a>
+                <a class="nav-link" href="/user/pos/revenue">
+                    <i class="fas fa-home"></i> Xem doanh thu
+                </a>
+                <span class="navbar-text">
+                    <i class="fas fa-user"></i> <span th:text="${username}">User</span>
+                </span>
+                <a class="nav-link" href="/logout">
+                    <i class="fas fa-sign-out-alt"></i> Đăng xuất
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Error/Success Alerts -->
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show error-alert" role="alert">
+        <i class="fas fa-exclamation-triangle"></i>
+        <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show error-alert" role="alert">
+        <i class="fas fa-check-circle"></i>
+        <span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <div th:if="${vipMessage}" class="alert alert-info alert-dismissible fade show error-alert" role="alert">
+        <i class="fas fa-crown"></i>
+        <span th:text="${vipMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- Customer Toggle Button -->
+    <button class="customer-toggle-btn" onclick="toggleCustomerModal()" title="Quản lý khách hàng">
+        <i class="fas fa-user"></i>
+    </button>
+
+    <div class="container-fluid mt-3">
+        <div class="row">
+            <!-- Cột trái: Danh sách sản phẩm -->
+            <div class="col-md-8">
+                <!-- Promotion Banner -->
+                <div id="promotionBanner" class="promotion-banner" style="display: none;">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="mb-0"><i class="fas fa-gift"></i> <strong>Chương trình khuyến mại đang áp dụng</strong></h6>
+                            <small id="promotionInfo"></small>
+                        </div>
+                        <button class="btn btn-light btn-sm" onclick="showPromotionDetails()">
+                            <i class="fas fa-info-circle"></i> Chi tiết
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Tìm kiếm sản phẩm -->
+                <div class="search-box">
+                    <div class="input-group mb-3">
+                        <span class="input-group-text">
+                            <i class="fas fa-search"></i>
+                        </span>
+                        <input type="text" class="form-control form-control-lg" 
+                               id="searchProduct" placeholder="Tìm kiếm sản phẩm theo tên hoặc mã..."
+                               onkeyup="performProductSearch(this.value)">
+                        <button class="btn btn-outline-secondary" type="button" onclick="clearSearch()">
+                            <i class="fas fa-times"></i> Xóa
+                        </button>
+                    </div>
+                    
+                    <!-- Category Filters -->
+                    <div class="category-filters">
+                        <h6 class="mb-3"><i class="fas fa-tags"></i> Danh Mục Sản Phẩm</h6>
+                        <div class="d-flex flex-wrap" id="categoryContainer">
+                            <!-- Danh mục sẽ được tải động từ database -->
+                        </div>
+                    </div>
+                    
+                    <div id="searchResultCount" class="mt-2 text-muted" style="display: none;"></div>
+                </div>
+
+                <!-- Danh sách sản phẩm -->
+                <div class="product-grid" id="productGrid">
+                    <div class="row g-3">
+                        <!-- Sản phẩm sẽ được render bằng JavaScript -->
+                    </div>
+                    <!-- No products found -->
+                    <div id="noProductsFound" class="text-center py-5" style="display: none;">
+                        <i class="fas fa-search fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">Không tìm thấy sản phẩm nào</h5>
+                        <p class="text-muted">Thử tìm kiếm với từ khóa khác hoặc chọn danh mục khác</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cột phải: Giỏ hàng và thanh toán -->
+            <div class="col-md-4">
+                <!-- Thông tin khách hàng compact -->
+                <div id="customerInfoCompact" class="customer-info-compact" style="display: none;">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong id="customerNameDisplay">Khách lẻ</strong>
+                            <span id="vipBadge" class="vip-badge ms-2" style="display: none;">VIP -5%</span>
+                            <span id="pendingVipBadge" class="pending-vip-badge ms-2" style="display: none;">Chờ duyệt VIP</span>
+                        </div>
+                        <button class="btn btn-sm btn-outline-primary" onclick="toggleCustomerModal()">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                    </div>
+                    <small class="text-muted" id="customerPhoneDisplay"></small>
+                </div>
+
+                <!-- Giỏ hàng -->
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">
+                            <i class="fas fa-shopping-cart"></i> 
+                            Giỏ Hàng (<span id="cartItemCount">0</span>)
+                        </h5>
+                    </div>
+                    
+                    <div class="card-body p-2 cart-section" id="cartItems">
+                        <div class="text-center text-muted py-4">
+                            <i class="fas fa-shopping-cart fa-2x"></i>
+                            <p class="mt-2">Giỏ hàng trống</p>
+                            <small>Chọn sản phẩm để thêm vào giỏ</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tổng tiền và thanh toán -->
+                <div class="total-section">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Tổng sản phẩm:</span>
+                        <strong id="totalItems">0</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Tạm tính:</span>
+                        <strong id="subtotal">0 VNĐ</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2 total-discount">
+                        <span>Giảm giá KM:</span>
+                        <strong id="promotionDiscount">0 VNĐ</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Giảm giá VIP:</span>
+                        <strong id="vipDiscount">0 VNĐ</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-3 fs-4">
+                        <span><strong>THÀNH TIỀN:</strong></span>
+                        <strong id="grandTotal">0 VNĐ</strong>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-warning" id="paymentBtn" onclick="processPayment()" disabled>
+                            <i class="fas fa-credit-card"></i> Thanh Toán
+                        </button>
+                        <button class="btn btn-outline-light" onclick="clearCart()">
+                            <i class="fas fa-trash"></i> Xóa Giỏ Hàng
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Customer Management Modal -->
+    <div class="modal fade" id="customerModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">
+                        <i class="fas fa-users"></i> Quản Lý Khách Hàng
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Search Customer Section -->
+                    <div class="mb-4">
+                        <h6><i class="fas fa-search"></i> Tìm Khách Hàng</h6>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <input type="text" class="form-control" id="searchCustomerInput" 
+                                       placeholder="Nhập tên hoặc số điện thoại...">
+                            </div>
+                            <div class="col-md-3">
+                                <button class="btn btn-primary w-100" onclick="searchExistingCustomers()">
+                                    <i class="fas fa-search"></i> Tìm
+                                </button>
+                            </div>
+                            <div class="col-md-3">
+                                <button class="btn btn-outline-secondary w-100" onclick="loadAllCustomers()">
+                                    <i class="fas fa-list"></i> Tất cả
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Search Results -->
+                        <div id="searchResults" class="mt-3" style="display: none;">
+                            <h6>Kết quả tìm kiếm:</h6>
+                            <div id="customerList" class="list-group" style="max-height: 200px; overflow-y: auto;">
+                                <!-- Search results will be populated here -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <!-- New Customer Section -->
+                    <div class="mb-4">
+                        <h6><i class="fas fa-user-plus"></i> Thêm Khách Hàng Mới</h6>
+                        <div class="row">
+                            <div class="col-md-6 mb-2">
+                                <input type="text" class="form-control" id="customerName" placeholder="Tên khách hàng (bắt buộc)">
+                            </div>
+                            <div class="col-md-6 mb-2">
+                                <input type="tel" class="form-control" id="customerPhone" placeholder="Số điện thoại (bắt buộc)">
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <input type="text" class="form-control" id="customerAddress" placeholder="Địa chỉ chi tiết (số nhà, đường) - tùy chọn">
+                        </div>
+                        <div class="row mb-2">
+                            <div class="col-md-4 mb-2">
+                                <select class="form-control" id="customerCity" onchange="updateDistricts()">
+                                    <option value="">Chọn tỉnh/thành phố</option>
+                                    <option value="Hà Nội">Hà Nội</option>
+                                    <option value="Hồ Chí Minh">Hồ Chí Minh</option>
+                                    <option value="Đà Nẵng">Đà Nẵng</option>
+                                    <option value="Hải Phòng">Hải Phòng</option>
+                                    <option value="Cần Thơ">Cần Thơ</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <input type="text" class="form-control" id="customerWard" placeholder="Phường/xã - tùy chọn">
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <select class="form-control" id="customerDistrict">
+                                    <option value="">Chọn quận/huyện</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row mb-2">
+                            <div class="col-md-6 mb-2">
+                                <input type="date" class="form-control" id="customerDob" placeholder="Ngày sinh - tùy chọn">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="selectGuestCustomer()">
+                        <i class="fas fa-user"></i> Khách Lẻ
+                    </button>
+                    <button type="button" class="btn btn-success" onclick="saveAndSelectCustomer()">
+                        <i class="fas fa-check"></i> Chọn/Tạo Khách Hàng
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times"></i> Đóng
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Success Modal -->
+    <div class="modal fade" id="successModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title">
+                        <i class="fas fa-check-circle"></i> Thanh Toán Thành Công
+                    </h5>
+                </div>
+                <div class="modal-body text-center">
+                    <i class="fas fa-check-circle fa-4x text-success mb-3"></i>
+                    <h4>Đơn hàng đã được tạo thành công!</h4>
+                    <p class="text-muted">Mã đơn hàng: <strong id="orderId">#001</strong></p>
+                    <p class="text-muted">Tổng tiền: <strong id="orderTotal">0 VNĐ</strong></p>
+                    <p class="text-muted">Khách hàng: <strong id="orderCustomer">N/A</strong></p>
+                    <div id="vipOrderNotice" class="alert alert-info" style="display: none;">
+                        <i class="fas fa-crown"></i> Yêu cầu VIP đã được tạo và đang chờ admin xác nhận!
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-success" onclick="printReceipt()">
+                        <i class="fas fa-print"></i> In Hóa Đơn
+                    </button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" onclick="resetPOS()">
+                        <i class="fas fa-plus"></i> Đơn Hàng Mới
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Modal -->
+    <div class="modal" id="loadingModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+        <div class="modal-dialog modal-sm modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-body text-center py-4 bg-light">
+                    <div class="d-flex justify-content-center align-items-center mb-3">
+                        <div class="spinner-grow text-primary me-2" role="status" style="width: 1.5rem; height: 1.5rem;">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <div class="spinner-grow text-success me-2" role="status" style="width: 1.5rem; height: 1.5rem; animation-delay: 0.2s;">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <div class="spinner-grow text-warning" role="status" style="width: 1.5rem; height: 1.5rem; animation-delay: 0.4s;">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                    <h6 class="text-muted mb-0">Đang xử lý...</h6>
+                    <small class="text-muted">Vui lòng đợi</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quantity Input Modal -->
+    <div class="modal fade" id="quantityModal" tabindex="-1">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">
+                        <i class="fas fa-sort-numeric-up"></i> Nhập Số Lượng
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p><strong id="selectedProductName">Sản phẩm</strong></p>
+                    <p class="text-muted">Còn lại: <span id="selectedProductStock">0</span></p>
+                    <div class="mb-3">
+                        <label for="quantityInput" class="form-label">Số lượng:</label>
+                        <input type="number" class="form-control form-control-lg text-center" 
+                               id="quantityInput" min="1" value="1">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times"></i> Hủy
+                    </button>
+                    <button type="button" class="btn btn-success" onclick="confirmAddToCart()">
+                        <i class="fas fa-check"></i> Thêm Vào Giỏ
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form id="checkoutForm" action="/user/pos/payment" method="post" style="display: none;">
+        <input type="hidden" name="customerId" id="customerIdInput">
+        <input type="hidden" name="customerName" id="customerNameInput">
+        <input type="hidden" name="customerPhone" id="customerPhoneInput">
+        <input type="hidden" name="customerAddress" id="customerAddressInput">
+        <input type="hidden" name="customerWard" id="customerWardInput">
+        <input type="hidden" name="customerDistrict" id="customerDistrictInput">
+        <input type="hidden" name="customerProvince" id="customerProvinceInput">
+        <input type="hidden" name="customerDob" id="customerDobInput">
+        <input type="hidden" name="cartData" id="cartDataInput">
+        <input type="hidden" name="customerData" id="customerDataInput">
+        <input type="hidden" name="createVipRequest" id="createVipRequestInput" value="false">
+    </form>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Global variables
+        let cart = [];
+        let selectedCustomer = null;
+        let currentProductForQuantity = null;
+
+        // Data for Vietnamese provinces and districts
+        const vietnamData = {
+            "Hà Nội": ["Ba Đình", "Hoàn Kiếm", "Hai Bà Trưng", "Đống Đa", "Tây Hồ", "Cầu Giấy", "Thanh Xuân", "Hoàng Mai", "Long Biên", "Hà Đông", "Bắc Từ Liêm", "Nam Từ Liêm"],
+            "Hồ Chí Minh": ["Quận 1", "Quận 2", "Quận 3", "Quận 4", "Quận 5", "Quận 6", "Quận 7", "Quận 8", "Quận 9", "Quận 10", "Quận 11", "Quận 12", "Bình Tân", "Bình Thạnh", "Gò Vấp", "Phú Nhuận", "Tân Bình", "Tân Phú", "Thủ Đức"],
+            "Đà Nẵng": ["Hải Châu", "Thanh Khê", "Sơn Trà", "Ngũ Hành Sơn", "Liên Chiểu", "Cẩm Lệ", "Hòa Vang"],
+            "Hải Phòng": ["Hồng Bàng", "Ngô Quyền", "Lê Chân", "Hải An", "Kiến An", "Đồ Sơn", "Dương Kinh", "Thủy Nguyên", "An Dương", "An Lão", "Kiến Thụy", "Tiên Lãng", "Vĩnh Bảo", "Cát Hải"],
+            "Cần Thơ": ["Ninh Kiều", "Bình Thủy", "Cái Răng", "Ô Môn", "Thốt Nốt"]
+        };
+
+        // Function to update districts based on selected city
+        function updateDistricts() {
+            const citySelect = document.getElementById('customerCity');
+            const districtSelect = document.getElementById('customerDistrict');
+            const selectedCity = citySelect.value;
+            
+            // Clear current districts
+            districtSelect.innerHTML = '<option value="">Chọn quận/huyện</option>';
+            
+            if (selectedCity && vietnamData[selectedCity]) {
+                vietnamData[selectedCity].forEach(district => {
+                    const option = document.createElement('option');
+                    option.value = district;
+                    option.textContent = district;
+                    districtSelect.appendChild(option);
+                });
+            }
+        }
+
+        // Hàm tải danh mục từ database
+        function loadCategoriesFromDB() {
+            fetch('/user/pos/categories')
+                .then(response => response.json())
+                .then(categories => {
+                    const categoryContainer = document.getElementById('categoryContainer');
+                    categoryContainer.innerHTML = `
+                        <button class="btn btn-outline-primary category-btn active" 
+                                onclick="filterByCategory('', this)" data-category="">
+                            <i class="fas fa-th-large"></i> Tất cả
+                        </button>
+                    `;
+                    categories.forEach(cat => {
+                        const btn = document.createElement('button');
+                        btn.className = 'btn btn-outline-primary category-btn';
+                        btn.setAttribute('data-category', cat);
+                        btn.onclick = () => filterByCategory(cat, btn);
+                        btn.innerHTML = `<i class="fas fa-tag"></i> ${cat}`;
+                        categoryContainer.appendChild(btn);
+                    });
+                })
+                .catch(error => {
+                    console.error('Lỗi tải danh mục:', error);
+                    showAlert('Không thể tải danh mục từ database!', 'error');
+                });
+        }
+
+        function loadAllProducts() {
+            fetch('/user/pos/products')
+                .then(res => res.json())
+                .then(products => renderProducts(products))
+                .catch(error => showAlert('Lỗi tải sản phẩm!', 'error'));
+        }
+
+        // Gọi hàm khi trang load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadCategoriesFromDB();
+            loadAllProducts();
+            updateCartDisplay();
+        });
+
+        // ==================== PRODUCT FUNCTIONS ====================
+
+        // Select product (click on product card)
+        function selectProduct(productCard) {
+            if (productCard.closest('.out-of-stock')) {
+                showAlert('Sản phẩm này đã hết hàng!', 'warning');
+                return;
+            }
+            
+            const productId = productCard.getAttribute('data-product-id');
+            const productName = productCard.getAttribute('data-product-name');
+            const productPrice = parseFloat(productCard.getAttribute('data-product-price'));
+            const productQuantity = parseInt(productCard.getAttribute('data-product-quantity'));
+            
+            if (productQuantity <= 0) {
+                showAlert('Sản phẩm này đã hết hàng!', 'warning');
+                return;
+            }
+            
+            // Show quantity modal
+            currentProductForQuantity = {
+                id: productId,
+                name: productName,
+                price: productPrice,
+                availableQuantity: productQuantity
+            };
+            
+            document.getElementById('selectedProductName').textContent = productName;
+            document.getElementById('selectedProductStock').textContent = productQuantity;
+            document.getElementById('quantityInput').value = 1;
+            document.getElementById('quantityInput').max = productQuantity;
+            
+            const quantityModal = new bootstrap.Modal(document.getElementById('quantityModal'));
+            quantityModal.show();
+        }
+
+        // Add to cart from product card (quick add +1)
+        function addToCartFromCard(productCard) {
+            if (productCard.closest('.out-of-stock')) {
+                showAlert('Sản phẩm này đã hết hàng!', 'warning');
+                return;
+            }
+            
+            const product = {
+                id: productCard.getAttribute('data-product-id'),
+                name: productCard.getAttribute('data-product-name'),
+                price: parseFloat(productCard.getAttribute('data-product-price')),
+                availableQuantity: parseInt(productCard.getAttribute('data-product-quantity'))
+            };
+            
+            if (product.availableQuantity <= 0) {
+                showAlert('Sản phẩm này đã hết hàng!', 'warning');
+                return;
+            }
+            
+            addToCart(product, 1);
+        }
+
+        // Confirm add to cart from quantity modal
+        function confirmAddToCart() {
+            if (!currentProductForQuantity) return;
+            
+            const quantity = parseInt(document.getElementById('quantityInput').value);
+            
+            if (quantity <= 0 || quantity > currentProductForQuantity.availableQuantity) {
+                showAlert(`Số lượng không hợp lệ! Tối đa: ${currentProductForQuantity.availableQuantity}`, 'warning');
+                return;
+            }
+            
+            addToCart(currentProductForQuantity, quantity);
+            
+            // Close modal
+            const quantityModal = bootstrap.Modal.getInstance(document.getElementById('quantityModal'));
+            quantityModal.hide();
+            currentProductForQuantity = null;
+        }
+
+        // Add product to cart (with promotion support)
+        function addToCart(product, quantity) {
+            const existingItem = cart.find(item => item.id === product.id);
+            
+            // Get product card to extract promotion info
+            const productCard = document.querySelector(`[data-product-id="${product.id}"]`);
+            const discountedPrice = productCard ? parseFloat(productCard.getAttribute('data-product-price')) : product.price;
+            const originalPrice = productCard ? parseFloat(productCard.getAttribute('data-product-original-price')) : product.price;
+            const discountPercent = productCard ? parseFloat(productCard.getAttribute('data-product-discount') || 0) : 0;
+            
+            if (existingItem) {
+                const newQuantity = existingItem.quantity + quantity;
+                if (newQuantity > product.availableQuantity) {
+                    showAlert(`Không đủ hàng! Tối đa: ${product.availableQuantity}`, 'warning');
+                    return;
+                }
+                existingItem.quantity = newQuantity;
+                existingItem.total = existingItem.quantity * existingItem.price;
+            } else {
+                cart.push({
+                    id: product.id,
+                    name: product.name,
+                    price: discountedPrice,
+                    originalPrice: originalPrice,
+                    discountPercent: discountPercent,
+                    quantity: quantity,
+                    total: discountedPrice * quantity,
+                    availableQuantity: product.availableQuantity
+                });
+            }
+            
+            updateCartDisplay();
+            showAlert(`Đã thêm ${product.name} vào giỏ hàng!`, 'success');
+        }
+
+        // Update cart quantity
+        function updateCartQuantity(productId, newQuantity) {
+            const item = cart.find(item => item.id === productId);
+            if (!item) return;
+            
+            if (newQuantity <= 0) {
+                removeFromCart(productId);
+                return;
+            }
+            
+            if (newQuantity > item.availableQuantity) {
+                showAlert(`Không đủ hàng! Tối đa: ${item.availableQuantity}`, 'warning');
+                return;
+            }
+            
+            item.quantity = newQuantity;
+            item.total = item.quantity * item.price;
+            updateCartDisplay();
+        }
+
+        // Remove from cart
+        function removeFromCart(productId) {
+            cart = cart.filter(item => item.id !== productId);
+            updateCartDisplay();
+            showAlert('Đã xóa sản phẩm khỏi giỏ hàng!', 'info');
+        }
+
+        // Clear cart
+        function clearCart() {
+            if (cart.length === 0) {
+                showAlert('Giỏ hàng đã trống!', 'info');
+                return;
+            }
+            
+            if (confirm('Bạn có chắc muốn xóa tất cả sản phẩm trong giỏ hàng?')) {
+                cart = [];
+                updateCartDisplay();
+                showAlert('Đã xóa tất cả sản phẩm!', 'info');
+            }
+        }
+
+        // Update cart display
+        function updateCartDisplay() {
+            const cartItemsContainer = document.getElementById('cartItems');
+            const cartItemCount = document.getElementById('cartItemCount');
+            const totalItems = document.getElementById('totalItems');
+            const subtotal = document.getElementById('subtotal');
+            const promotionDiscount = document.getElementById('promotionDiscount');
+            const vipDiscount = document.getElementById('vipDiscount');
+            const grandTotal = document.getElementById('grandTotal');
+            const paymentBtn = document.getElementById('paymentBtn');
+            
+            // Update item count
+            const totalItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+            cartItemCount.textContent = totalItemCount;
+            totalItems.textContent = totalItemCount;
+            
+            // Update cart items display
+            if (cart.length === 0) {
+                cartItemsContainer.innerHTML = `
+                    <div class="text-center text-muted py-4">
+                        <i class="fas fa-shopping-cart fa-2x"></i>
+                        <p class="mt-2">Giỏ hàng trống</p>
+                        <small>Chọn sản phẩm để thêm vào giỏ</small>
+                    </div>
+                `;
+            } else {
+                cartItemsContainer.innerHTML = cart.map(item => {
+                    const hasDiscount = item.discountPercent > 0;
+                    return `
+                    <div class="cart-item">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div class="flex-grow-1">
+                                <h6 class="mb-1">${item.name}</h6>
+                                ${hasDiscount ? `
+                                    <small class="discount-info">
+                                        <i class="fas fa-tag"></i> Giảm ${item.discountPercent.toFixed(0)}%
+                                    </small>
+                                    <br>
+                                ` : ''}
+                                <small class="text-muted">
+                                    ${hasDiscount ? `<span class="text-decoration-line-through">${formatCurrency(item.originalPrice)}</span> ` : ''}
+                                    ${formatCurrency(item.price)} x ${item.quantity}
+                                </small>
+                            </div>
+                            <button class="btn btn-sm btn-outline-danger" onclick="removeFromCart('${item.id}')">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="quantity-controls">
+                                <button class="quantity-btn" onclick="updateCartQuantity('${item.id}', ${item.quantity - 1})">-</button>
+                                <span class="mx-2 fw-bold">${item.quantity}</span>
+                                <button class="quantity-btn" onclick="updateCartQuantity('${item.id}', ${item.quantity + 1})">+</button>
+                            </div>
+                            <strong class="text-success">${formatCurrency(item.total)}</strong>
+                        </div>
+                    </div>
+                `;}).join('');
+            }
+            
+            // Calculate totals
+            const originalSubtotal = cart.reduce((sum, item) => sum + (item.originalPrice || item.price) * item.quantity, 0);
+            const subtotalAmount = cart.reduce((sum, item) => sum + item.total, 0);
+            const promotionDiscountAmount = originalSubtotal - subtotalAmount;
+            
+            let vipDiscountAmount = 0;
+            let finalAmount = subtotalAmount;
+            
+            // Apply VIP discount if customer is VIP (on discounted price)
+            if (selectedCustomer && selectedCustomer.vip && selectedCustomer.vipDiscountPercent > 0) {
+                vipDiscountAmount = subtotalAmount * (selectedCustomer.vipDiscountPercent / 100);
+                finalAmount = subtotalAmount - vipDiscountAmount;
+            }
+            
+            // Update display
+            subtotal.textContent = formatCurrency(originalSubtotal);
+            promotionDiscount.textContent = promotionDiscountAmount > 0 ? '-' + formatCurrency(promotionDiscountAmount) : '0 VNĐ';
+            vipDiscount.textContent = vipDiscountAmount > 0 ? '-' + formatCurrency(vipDiscountAmount) : '0 VNĐ';
+            grandTotal.textContent = formatCurrency(finalAmount);
+            
+            // Enable/disable payment button
+            paymentBtn.disabled = cart.length === 0;
+        }
+
+        // ==================== CUSTOMER FUNCTIONS ====================
+
+        // Toggle customer modal
+        function toggleCustomerModal() {
+            const modal = new bootstrap.Modal(document.getElementById('customerModal'));
+            modal.show();
+        }
+
+        // Search existing customers
+        function searchExistingCustomers() {
+            const searchTerm = document.getElementById('searchCustomerInput').value.trim();
+            
+            if (searchTerm.length < 2) {
+                showAlert('Vui lòng nhập ít nhất 2 ký tự để tìm kiếm!', 'warning');
+                return;
+            }
+            
+            // Call API to search customers
+            fetch(`/user/pos/customer/search?query=${encodeURIComponent(searchTerm)}`)
+                .then(response => response.json())
+                .then(customers => {
+                    displayCustomerSearchResults(customers);
+                })
+                .catch(error => {
+                    console.error('Error searching customers:', error);
+                    showAlert('Có lỗi xảy ra khi tìm kiếm khách hàng!', 'error');
+                });
+        }
+
+        // Load all customers
+        function loadAllCustomers() {
+            fetch('/user/pos/customer/all')
+                .then(response => response.json())
+                .then(customers => {
+                    displayCustomerSearchResults(customers.slice(0, 20)); // Limit to 20 results
+                })
+                .catch(error => {
+                    console.error('Error loading customers:', error);
+                    showAlert('Có lỗi xảy ra khi tải danh sách khách hàng!', 'error');
+                });
+        }
+
+        // Display customer search results
+        // Display customer search results
+function displayCustomerSearchResults(customers) {
+    const searchResults = document.getElementById('searchResults');
+    const customerList = document.getElementById('customerList');
+    
+    if (customers.length === 0) {
+        customerList.innerHTML = '<div class="list-group-item text-muted">Không tìm thấy khách hàng nào</div>';
+    } else {
+        customerList.innerHTML = customers.map(customer => {
+            const vipBadge = customer.vip ? '<span class="badge bg-warning ms-2">VIP</span>' : '';
+            const pendingBadge = customer.pendingVip ? '<span class="badge bg-info ms-2">Chờ duyệt</span>' : '';
+            
+            // Format date properly
+            let dobStr = 'null';
+            if (customer.dateOfBirth) {
+                if (Array.isArray(customer.dateOfBirth)) {
+                    dobStr = `${customer.dateOfBirth[0]}-${String(customer.dateOfBirth[1]).padStart(2, '0')}-${String(customer.dateOfBirth[2]).padStart(2, '0')}`;
+                } else {
+                    dobStr = customer.dateOfBirth;
+                }
+            }
+            
+            return `
+                <div class="list-group-item list-group-item-action" onclick="selectExistingCustomer('${customer.id}', '${customer.name}', '${customer.phone || ''}', '${customer.address || ''}', '${customer.ward || ''}', '${customer.district || ''}', '${customer.province || ''}', '${dobStr}', ${customer.vip}, ${customer.vipDiscountPercent || 0}, ${customer.pendingVip})">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="mb-1">${customer.name} ${vipBadge} ${pendingBadge}</h6>
+                            <small class="text-muted">${customer.phone || 'Chưa có SĐT'}</small>
+                            ${customer.dateOfBirth ? `<br><small class="text-info">Sinh: ${formatDateDisplay(customer.dateOfBirth)}</small>` : ''}
+                        </div>
+                        <small class="text-muted">Chọn</small>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+    
+    searchResults.style.display = 'block';
+}
+
+
+// Add this function before the existing functions
+function formatDateDisplay(dateValue) {
+    if (!dateValue) return '';
+    
+    if (Array.isArray(dateValue) && dateValue.length >= 3) {
+        return `${String(dateValue[2]).padStart(2, '0')}/${String(dateValue[1]).padStart(2, '0')}/${dateValue[0]}`;
+    } else if (typeof dateValue === 'string') {
+        try {
+            const date = new Date(dateValue);
+            return date.toLocaleDateString('vi-VN');
+        } catch (e) {
+            return dateValue;
+        }
+    }
+    return dateValue;
+}
+        // Select existing customer from search results
+function selectExistingCustomer(id, name, phone, address, ward, district, province, dateOfBirth, isVip, vipDiscountPercent, isPendingVip) {
+    let dob = dateOfBirth;
+    if (dob && /^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+        const [y, m, d] = dob.split('-');
+        dob = `${d}/${m}/${y}`;
+    }
+    selectedCustomer = {
+        id: id,
+        name: name,
+        phone: phone,
+        address: address,
+        ward: ward,
+        district: district,
+        province: province,
+        dateOfBirth: dob && dob !== 'null' && dob !== '' ? dob : null,
+        vip: isVip,
+        vipDiscountPercent: vipDiscountPercent || 0,
+        pendingVip: isPendingVip || false
+    };
+    updateCustomerDisplay();
+    
+    // Close modal
+    const modal = bootstrap.Modal.getInstance(document.getElementById('customerModal'));
+    modal.hide();
+    
+    showAlert(`Đã chọn khách hàng: ${name}`, 'success');
+}
+        // Select guest customer
+        function selectGuestCustomer() {
+            selectedCustomer = null;
+            updateCustomerDisplay();
+
+            // Close modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('customerModal'));
+            modal.hide();
+
+            showAlert('Đã chọn khách lẻ', 'info');
+        }
+
+        // Save and select customer
+        function saveAndSelectCustomer() {
+            const name = document.getElementById('customerName').value.trim();
+    const phone = document.getElementById('customerPhone').value.trim();
+    const address = document.getElementById('customerAddress').value.trim();
+    const ward = document.getElementById('customerWard').value.trim();
+    const district = document.getElementById('customerDistrict').value.trim();
+    const city = document.getElementById('customerCity').value.trim();
+    let dob = document.getElementById('customerDob').value;
+
+    // Convert yyyy-MM-dd (input type="date") to dd/MM/yyyy
+    if (dob && /^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+        const [y, m, d] = dob.split('-');
+        dob = `${d}/${m}/${y}`;
+    }
+
+            // Kiểm tra thông tin bắt buộc
+            if (!name) {
+                showAlert('Vui lòng nhập tên khách hàng!', 'warning');
+                return;
+            }
+            if (!phone || phone.length < 10) {
+                showAlert('Vui lòng nhập số điện thoại hợp lệ (ít nhất 10 số)!', 'warning');
+                return;
+            }
+
+            // Call API to create customer
+            fetch('/user/pos/customer/create', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: `fullName=${encodeURIComponent(name)}&phoneNumber=${encodeURIComponent(phone)}&address=${encodeURIComponent(address)}&ward=${encodeURIComponent(ward)}&district=${encodeURIComponent(district)}&province=${encodeURIComponent(city)}&dob=${encodeURIComponent(dob)}`
+    })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    const customer = result.customer;
+                    selectedCustomer = {
+                        id: customer.id,
+                        name: customer.name,
+                        phone: customer.phone,
+                        address: customer.address || '',
+                        ward: customer.ward || '',
+                        district: customer.district || '',
+                        province: customer.province || '',
+                        dateOfBirth: customer.dateOfBirth || '',
+                        vip: customer.vip || false,
+                        vipDiscountPercent: customer.vipDiscountPercent || 0,
+                        pendingVip: customer.pendingVip || false
+                    };
+                    
+                    updateCustomerDisplay();
+                    
+                    // Close modal
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('customerModal'));
+                    modal.hide();
+                    
+                    showAlert(`Đã tạo và chọn khách hàng: ${customer.name}`, 'success');
+                    
+                    // Clear form
+                    clearCustomerForm();
+                } else {
+                    showAlert(result.message || 'Có lỗi xảy ra khi tạo khách hàng!', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error creating customer:', error);
+                showAlert('Có lỗi xảy ra khi tạo khách hàng!', 'error');
+            });
+        }
+
+        // Clear customer form
+        function clearCustomerForm() {
+            document.getElementById('customerName').value = '';
+            document.getElementById('customerPhone').value = '';
+            document.getElementById('customerAddress').value = '';
+            document.getElementById('customerWard').value = '';
+            document.getElementById('customerCity').value = '';
+            document.getElementById('customerDistrict').innerHTML = '<option value="">Chọn quận/huyện</option>';
+            document.getElementById('customerDob').value = '';
+        }
+
+        // Update customer display
+        function updateCustomerDisplay() {
+            const customerInfoCompact = document.getElementById('customerInfoCompact');
+            const customerNameDisplay = document.getElementById('customerNameDisplay');
+            const customerPhoneDisplay = document.getElementById('customerPhoneDisplay');
+            const vipBadge = document.getElementById('vipBadge');
+            const pendingVipBadge = document.getElementById('pendingVipBadge');
+            
+            if (selectedCustomer) {
+                customerInfoCompact.style.display = 'block';
+                customerNameDisplay.textContent = selectedCustomer.name;
+                customerPhoneDisplay.textContent = selectedCustomer.phone || '';
+                
+                // Show VIP badge
+                if (selectedCustomer.vip) {
+                    vipBadge.style.display = 'inline';
+                    vipBadge.textContent = `VIP -${selectedCustomer.vipDiscountPercent}%`;
+                    pendingVipBadge.style.display = 'none';
+                } else if (selectedCustomer.pendingVip) {
+                    vipBadge.style.display = 'none';
+                    pendingVipBadge.style.display = 'inline';
+                } else {
+                    vipBadge.style.display = 'none';
+                    pendingVipBadge.style.display = 'none';
+                }
+            } else {
+                customerInfoCompact.style.display = 'none';
+            }
+            
+            // Update cart display to recalculate VIP discount
+            updateCartDisplay();
+        }
+
+        // ==================== PAYMENT FUNCTIONS ====================
+
+        // Process payment
+        function processPayment() {
+    const paymentBtn = document.getElementById('paymentBtn');
+
+    // Chặn double submit
+    if (paymentBtn.disabled) return;
+    paymentBtn.disabled = true;
+
+    // Kiểm tra giỏ hàng
+    if (cart.length === 0) {
+        showAlert('Giỏ hàng trống! Vui lòng thêm sản phẩm trước khi thanh toán.', 'warning');
+        paymentBtn.disabled = false;
+        return;
+    }
+
+    // Chuẩn hóa ngày sinh
+    let dobValue = '';
+if (selectedCustomer && selectedCustomer.dateOfBirth) {
+    // Giữ nguyên định dạng dd/MM/yyyy
+    if (/^\d{2}\/\d{2}\/\d{4}$/.test(selectedCustomer.dateOfBirth)) {
+        // Đã đúng định dạng dd/MM/yyyy
+        dobValue = selectedCustomer.dateOfBirth;
+    } else if (/^\d{4}-\d{2}-\d{2}$/.test(selectedCustomer.dateOfBirth)) {
+        // Chuyển từ yyyy-MM-dd sang dd/MM/yyyy
+        const [y, m, d] = selectedCustomer.dateOfBirth.split('-');
+        dobValue = `${d}/${m}/${y}`;
+    } else if (Array.isArray(selectedCustomer.dateOfBirth) && selectedCustomer.dateOfBirth.length >= 3) {
+        // Chuyển từ array [yyyy, mm, dd] sang dd/MM/yyyy
+        dobValue = `${String(selectedCustomer.dateOfBirth[2]).padStart(2, '0')}/${String(selectedCustomer.dateOfBirth[1]).padStart(2, '0')}/${selectedCustomer.dateOfBirth[0]}`;
+    } else if (typeof selectedCustomer.dateOfBirth === 'string') {
+        // Thử parse ISO string và chuyển sang dd/MM/yyyy
+        const d = new Date(selectedCustomer.dateOfBirth);
+        if (!isNaN(d)) {
+            dobValue = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+        } else {
+            dobValue = selectedCustomer.dateOfBirth;
+        }
+    }
+}
+
+    // Fill form data
+    if (selectedCustomer) {
+        document.getElementById('customerIdInput').value = selectedCustomer.id || '';
+        document.getElementById('customerNameInput').value = selectedCustomer.name || '';
+        document.getElementById('customerPhoneInput').value = selectedCustomer.phone || '';
+        document.getElementById('customerAddressInput').value = selectedCustomer.address || '';
+        document.getElementById('customerWardInput').value = selectedCustomer.ward || '';
+        document.getElementById('customerDistrictInput').value = selectedCustomer.district || '';
+        document.getElementById('customerProvinceInput').value = selectedCustomer.province || '';
+        document.getElementById('customerDobInput').value = dobValue;
+        document.getElementById('customerDataInput').value = JSON.stringify({
+            ...selectedCustomer,
+            dateOfBirth: dobValue
+        });
+    } else {
+        // Khách lẻ
+        document.getElementById('customerIdInput').value = '';
+        document.getElementById('customerNameInput').value = 'Khách lẻ';
+        document.getElementById('customerPhoneInput').value = '';
+        document.getElementById('customerAddressInput').value = '';
+        document.getElementById('customerWardInput').value = '';
+        document.getElementById('customerDistrictInput').value = '';
+        document.getElementById('customerProvinceInput').value = '';
+        document.getElementById('customerDobInput').value = '';
+        document.getElementById('customerDataInput').value = JSON.stringify({
+            id: null,
+            name: 'Khách lẻ',
+            phone: '',
+            address: '',
+            ward: '',
+            district: '',
+            province: '',
+            dateOfBirth: '',
+            vip: false,
+            vipDiscountPercent: 0,
+            pendingVip: false
+        });
+    }
+
+    document.getElementById('cartDataInput').value = JSON.stringify(cart);
+
+    // Check if should create VIP request
+    const subtotalAmount = cart.reduce((sum, item) => sum + item.total, 0);
+    const shouldCreateVipRequest = selectedCustomer &&
+        selectedCustomer.id &&
+        subtotalAmount >= 2000000 &&
+        !selectedCustomer.vip &&
+        !selectedCustomer.pendingVip;
+    document.getElementById('createVipRequestInput').value = shouldCreateVipRequest ? 'true' : 'false';
+
+    // Debug log
+    console.log('Submit customer DOB:', dobValue);
+
+    // Submit form để chuyển sang trang payment
+    document.getElementById('checkoutForm').submit();
+}
+        // Reset POS for new order
+        function resetPOS() {
+            cart = [];
+            selectedCustomer = null;
+            updateCartDisplay();
+            updateCustomerDisplay();
+            
+            // Clear search results
+            document.getElementById('searchResults').style.display = 'none';
+            document.getElementById('searchCustomerInput').value = '';
+            clearCustomerForm();
+        }
+
+        // Print receipt
+        function printReceipt() {
+            window.print();
+        }
+
+        // ==================== SEARCH AND FILTER FUNCTIONS ====================
+
+        // Category filter function
+        function filterByCategory(category, buttonElement) {
+    document.querySelectorAll('.category-btn').forEach(btn => btn.classList.remove('active'));
+    buttonElement.classList.add('active');
+
+    const resultCount = document.getElementById('searchResultCount');
+    const noProductsDiv = document.getElementById('noProductsFound');
+
+    if (category === '') {
+        loadProductsWithPromotions(); // Sử dụng hàm có hỗ trợ khuyến mại
+        resultCount.style.display = 'none';
+        noProductsDiv.style.display = 'none';
+        return;
+    }
+
+    fetch(`/user/pos/search-by-category?category=${encodeURIComponent(category)}`)
+        .then(res => res.json())
+        .then(products => {
+            renderProductsWithPromotions(products); // Sử dụng hàm render có hỗ trợ khuyến mại
+            resultCount.style.display = 'block';
+            resultCount.textContent = `Tìm thấy ${products.length} sản phẩm trong danh mục "${category}"`;
+            if (products.length === 0) {
+                noProductsDiv.style.display = 'block';
+            } else {
+                noProductsDiv.style.display = 'none';
+            }
+        })
+        .catch(error => {
+            showAlert('Lỗi tải sản phẩm theo danh mục!', 'error');
+        });
+}
+
+        // Render products
+        function renderProducts(products) {
+            const productGrid = document.getElementById('productGrid').querySelector('.row');
+            productGrid.innerHTML = products.map(product => `
+                <div class="col-md-3 product-item ${product.quantity <= 0 ? 'out-of-stock' : ''}" data-category="${product.category}">
+                    <div class="card product-card h-100"
+                        data-product-id="${product.id}"
+                        data-product-name="${product.name}"
+                        data-product-price="${product.price}"
+                        data-product-quantity="${product.quantity}"
+                        onclick="selectProduct(this)">
+                        <div class="card-body text-center">
+                            <i class="fas fa-box fa-2x text-primary mb-2"></i>
+                            <h6 class="card-title">${product.name}</h6>
+                            <p class="text-muted small mb-1">Mã: ${product.id}</p>
+                            <p class="text-muted small mb-1">
+                                <i class="fas fa-tags"></i> ${product.category || ''}
+                            </p>
+                            <h5 class="text-success mb-2">${formatCurrency(product.price)}</h5>
+                            <div class="mb-2">
+                                <span class="badge ${product.quantity > 0 ? 'bg-success' : 'bg-danger'}">Còn: ${product.quantity}</span>
+                            </div>
+                            ${product.quantity <= 0 ? '<div class="text-danger small"><i class="fas fa-exclamation-triangle"></i> Hết hàng</div>' : ''}
+                            <div class="mt-2">
+                                <button class="btn btn-sm btn-primary" onclick="event.stopPropagation(); addToCartFromCard(this.parentElement.parentElement.parentElement)" ${product.quantity <= 0 ? 'disabled' : ''}>
+                                    <i class="fas fa-plus"></i> +1
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Product search function
+        function performProductSearch(searchTerm) {
+    if (searchTerm.trim() === '') {
+        clearSearch();
+        return;
+    }
+
+    fetch(`/user/pos/search?query=${encodeURIComponent(searchTerm)}`)
+        .then(res => res.json())
+        .then(products => {
+            renderProductsWithPromotions(products); // Sử dụng hàm render có hỗ trợ khuyến mại
+            
+            const resultCount = document.getElementById('searchResultCount');
+            const noProductsDiv = document.getElementById('noProductsFound');
+            
+            resultCount.style.display = 'block';
+            resultCount.textContent = `Tìm thấy ${products.length} sản phẩm cho "${searchTerm}"`;
+            
+            if (products.length === 0) {
+                noProductsDiv.style.display = 'block';
+            } else {
+                noProductsDiv.style.display = 'none';
+            }
+            
+            // Reset category filter
+            document.querySelectorAll('.category-btn').forEach(btn => btn.classList.remove('active'));
+        })
+        .catch(error => {
+            showAlert('Lỗi tìm kiếm sản phẩm!', 'error');
+        });
+}
+
+        // Clear search function
+        function clearSearch() {
+    document.getElementById('searchProduct').value = '';
+    document.getElementById('searchResultCount').style.display = 'none';
+    document.getElementById('noProductsFound').style.display = 'none';
+    
+    // Load all products with promotions
+    loadProductsWithPromotions(); // Sử dụng hàm có hỗ trợ khuyến mại
+    
+    // Reset category filter
+    document.querySelectorAll('.category-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelector('.category-btn[data-category=""]').classList.add('active');
+}
+
+        // ==================== UTILITY FUNCTIONS ====================
+
+        // Format currency
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('vi-VN', {
+                style: 'currency',
+                currency: 'VND',
+                minimumFractionDigits: 0
+            }).format(amount).replace('₫', 'VNĐ');
+        }
+
+        // Show alert
+        function showAlert(message, type = 'info') {
+            const alertClass = {
+                'success': 'alert-success',
+                'error': 'alert-danger',
+                'warning': 'alert-warning',
+                'info': 'alert-info'
+            }[type] || 'alert-info';
+            
+            const alertIcon = {
+                'success': 'fas fa-check-circle',
+                'error': 'fas fa-exclamation-triangle',
+                'warning': 'fas fa-exclamation-triangle',
+                'info': 'fas fa-info-circle'
+            }[type] || 'fas fa-info-circle';
+            
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert ${alertClass} alert-dismissible fade show error-alert`;
+            alertDiv.setAttribute('role', 'alert');
+            alertDiv.innerHTML = `
+                <i class="${alertIcon}"></i>
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            
+            document.body.appendChild(alertDiv);
+            
+            setTimeout(() => {
+                if (alertDiv && alertDiv.parentNode) {
+                    alertDiv.remove();
+                }
+            }, 5000);
+        }
+
+        // Handle keyboard shortcuts
+    
+        document.addEventListener('keydown', function(e) {
+
+            if (e.key === 'F1') {
+                e.preventDefault();
+                toggleCustomerModal();
+            }
+            
+
+            if (e.key === 'F2') {
+                e.preventDefault();
+                document.getElementById('searchProduct').focus();
+            }
+            
+
+            if (e.key === 'F3') {
+                e.preventDefault();
+                clearCart();
+            }
+            
+
+            if (e.key === 'Enter' && e.ctrlKey && cart.length > 0) {
+                e.preventDefault();
+                processPayment();
+            }
+        });
+        
+        // ==================== PROMOTION FUNCTIONS ====================
+        
+        let activePromotions = [];
+        
+        // Load active promotions on page load
+        function loadActivePromotions() {
+            fetch('/user/pos/api/active-promotions')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success && data.promotions && data.promotions.length > 0) {
+                        activePromotions = data.promotions;
+                        showPromotionBanner(data.promotions);
+                    }
+                })
+                .catch(error => console.error('Error loading promotions:', error));
+        }
+        
+        // Show promotion banner
+        function showPromotionBanner(promotions) {
+            const banner = document.getElementById('promotionBanner');
+            const info = document.getElementById('promotionInfo');
+            
+            if (promotions.length > 0) {
+                const promotionNames = promotions.map(p => p.name).join(', ');
+                info.textContent = promotionNames;
+                banner.style.display = 'block';
+            }
+        }
+        
+        // Show promotion details modal
+        function showPromotionDetails() {
+            let html = '';
+            
+            if (activePromotions.length === 0) {
+                html = '<p class="text-muted">Không có chương trình khuyến mại nào đang hoạt động</p>';
+            } else {
+                activePromotions.forEach(promo => {
+                    const startDate = new Date(promo.startDate).toLocaleDateString('vi-VN');
+                    const endDate = new Date(promo.endDate).toLocaleDateString('vi-VN');
+                    
+                    html += `
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <h6 class="card-title"><i class="fas fa-gift text-danger"></i> ${promo.name}</h6>
+                                <p class="card-text text-muted">${promo.description || ''}</p>
+                                <small class="text-muted">
+                                    <i class="fas fa-calendar-alt"></i>
+                                    ${startDate} - ${endDate}
+                                </small>
+                                <hr>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <strong>Giảm giá theo danh mục:</strong>
+                                        <ul class="mt-2">
+                                            ${(promo.categoryDiscounts || []).map(cd => 
+                                                `<li>${cd.category}: <span class="text-danger fw-bold">${cd.discountPercent}%</span></li>`
+                                            ).join('')}
+                                        </ul>
+                                        ${(promo.categoryDiscounts || []).length === 0 ? '<p class="text-muted small">Không có</p>' : ''}
+                                    </div>
+                                    <div class="col-md-6">
+                                        <strong>Giảm giá sản phẩm:</strong>
+                                        <ul class="mt-2">
+                                            ${(promo.productDiscounts || []).map(pd => 
+                                                `<li>${pd.product.name}: <span class="text-danger fw-bold">${pd.discountPercent}%</span></li>`
+                                            ).join('')}
+                                        </ul>
+                                        ${(promo.productDiscounts || []).length === 0 ? '<p class="text-muted small">Không có</p>' : ''}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            
+            // Create modal if not exists
+            let modal = document.getElementById('promotionDetailsModal');
+            if (!modal) {
+                modal = document.createElement('div');
+                modal.className = 'modal fade';
+                modal.id = 'promotionDetailsModal';
+                modal.setAttribute('tabindex', '-1');
+                modal.innerHTML = `
+                    <div class="modal-dialog modal-lg">
+                        <div class="modal-content">
+                            <div class="modal-header bg-primary text-white">
+                                <h5 class="modal-title"><i class="fas fa-gift"></i> Chi tiết chương trình khuyến mại</h5>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body" id="promotionDetailsContent">
+                            </div>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(modal);
+            }
+            
+            document.getElementById('promotionDetailsContent').innerHTML = html;
+            new bootstrap.Modal(modal).show();
+        }
+        
+        // Load products with promotions
+        function loadProductsWithPromotions() {
+            fetch('/user/pos/api/products-with-promotions')
+                .then(response => response.json())
+                .then(products => {
+                    renderProductsWithPromotions(products);
+                })
+                .catch(error => {
+                    console.error('Error loading products with promotions:', error);
+                    // Fallback to normal product loading
+                    loadAllProducts();
+                });
+        }
+        
+        // Render products with promotion info
+        function renderProductsWithPromotions(products) {
+    const productGrid = document.querySelector('#productGrid .row');
+    productGrid.innerHTML = '';
+    
+    if (products.length === 0) {
+        document.getElementById('noProductsFound').style.display = 'block';
+        return;
+    }
+    
+    document.getElementById('noProductsFound').style.display = 'none';
+    
+    products.forEach(product => {
+        const outOfStock = product.quantity <= 0;
+        
+        // Xử lý cho cả 2 định dạng: với và không có khuyến mại
+        let hasDiscount = false;
+        let discountPercent = 0;
+        let originalPrice = product.price || product.originalPrice || 0;
+        let discountedPrice = product.price || product.discountedPrice || originalPrice;
+        let discountSource = '';
+        
+        // Nếu có thông tin khuyến mại
+        if (product.hasDiscount !== undefined) {
+            hasDiscount = product.hasDiscount;
+            discountPercent = product.discountPercent || 0;
+            originalPrice = product.originalPrice || discountedPrice;
+            discountedPrice = product.discountedPrice || originalPrice;
+            discountSource = product.discountSource || '';
+        }
+        
+        const productCard = `
+            <div class="col-md-4">
+                <div class="card product-card ${outOfStock ? 'out-of-stock' : ''}" 
+                     data-product-id="${product.id}"
+                     data-product-name="${product.name}"
+                     data-product-price="${discountedPrice}"
+                     data-product-original-price="${originalPrice}"
+                     data-product-discount="${discountPercent}"
+                     data-product-quantity="${product.quantity}"
+                     onclick="selectProduct(this)">
+                    ${hasDiscount ? `<div class="discount-badge">-${discountPercent.toFixed(0)}%</div>` : ''}
+                    <div class="card-body text-center">
+                        <i class="fas fa-box fa-2x text-primary mb-2"></i>
+                        <h6 class="card-title">${product.name}</h6>
+                        <p class="card-text">
+                            <small class="text-muted">${product.category || ''}</small>
+                        </p>
+                        <div class="price-section mb-2">
+                            ${hasDiscount ? `
+                                <div class="original-price">${formatCurrency(originalPrice)}</div>
+                                <div class="discount-price">${formatCurrency(discountedPrice)}</div>
+                                <small class="text-success"><i class="fas fa-tag"></i> ${discountSource}</small>
+                            ` : `
+                                <div class="discount-price">${formatCurrency(originalPrice)}</div>
+                            `}
+                        </div>
+                        <small class="text-muted">
+                            <i class="fas fa-cubes"></i> Tồn: ${product.quantity}
+                        </small>
+                        ${outOfStock ? '<div class="badge bg-danger mt-2">Hết hàng</div>' : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+        productGrid.innerHTML += productCard;
+    });
+}
+        
+        // Override the original DOMContentLoaded to include promotions
+        document.addEventListener('DOMContentLoaded', function() {
+            loadCategoriesFromDB();
+            loadActivePromotions();
+            loadProductsWithPromotions();  // Replace loadAllProducts()
+            updateCartDisplay();
+        });
+    </script>
+</body>
+</html>
